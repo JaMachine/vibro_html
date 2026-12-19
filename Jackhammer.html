@@ -1,0 +1,407 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Jackhammer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Web version of the Jackhammer vibration app. A vertical slider sets the vibration strength from 0 to 100 percent and a pixel display shows the value. Tap the display to cycle through six neon colors. It buzzes on Android phones in Chrome and shakes the screen on other devices. Black screen, retro handheld look, pixel type.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+  /* Layout: one handheld-style column. Display on top, a tall vertical slider in the middle, a footer with status and an info button. */
+  :root {
+    color-scheme: dark;
+    --bg: #000;
+    --panel: #060906;
+    --gray: #222;
+    --tick: #5a5a5a;
+    --muted: #a3a3a3;
+    --yellow: #FFE500;
+    --orange: #FF6600;
+    --c: #00FF00;
+    --rgb: 0, 255, 0;
+    --font-px: 'Press Start 2P', ui-monospace, 'Courier New', monospace;
+    --font-term: 'VT323', ui-monospace, 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--c);
+    font-family: var(--font-term);
+    font-size: 24px;
+    line-height: 1.2;
+    padding-block: 12px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+  .device {
+    position: relative;
+    height: 100%;
+    max-width: 440px;
+    margin-inline: auto;
+    border: 7px double var(--c);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    padding: 26px 18px 14px;
+    overflow: hidden;
+  }
+  .device.shaking { animation: jitter calc(var(--period, 100) * 1ms) linear infinite; }
+  @keyframes jitter {
+    0%   { transform: translate(0, 0); }
+    25%  { transform: translate(var(--amp, 1px), calc(var(--amp, 1px) * -1)); }
+    50%  { transform: translate(calc(var(--amp, 1px) * -1), var(--amp, 1px)); }
+    75%  { transform: translate(var(--amp, 1px), var(--amp, 1px)); }
+    100% { transform: translate(0, 0); }
+  }
+
+  /* Display */
+  .display {
+    display: block;
+    width: 224px;
+    max-width: 100%;
+    height: 68px;
+    margin: 0 auto;
+    border: 4px solid var(--c);
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 2px, transparent 2px 4px),
+      var(--panel);
+    box-shadow: inset 0 0 22px rgba(var(--rgb), .22), 0 0 16px rgba(var(--rgb), .25);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .readout {
+    font-family: var(--font-px);
+    font-size: 21px;
+    color: var(--c);
+    text-shadow: 0 0 10px rgba(var(--rgb), .75);
+    white-space: nowrap;
+  }
+  .readout.big { font-size: 30px; }
+  .caption { margin: 10px 0 0; text-align: center; color: var(--muted); font-size: 21px; }
+
+  /* Slider */
+  .stage { flex: 1; min-height: 240px; display: flex; justify-content: center; padding-block: 12px; }
+  .slider {
+    --p: 0;
+    position: relative;
+    width: 200px;
+    max-width: 100%;
+    align-self: stretch;
+    max-height: 540px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+  .travel { position: absolute; inset: 26px 0; }
+  .rail {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    top: -26px; bottom: -26px; width: 40px;
+    border: 3px solid var(--gray);
+    background: repeating-linear-gradient(to top, #141414 0 6px, #000 6px 10px);
+  }
+  .fill {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    bottom: 0; width: 34px; height: calc(var(--p) * 1%);
+    background: repeating-linear-gradient(to top, var(--c) 0 6px, transparent 6px 10px);
+    filter: drop-shadow(0 0 6px rgba(var(--rgb), .6));
+  }
+  .thumb {
+    position: absolute; left: 50%; bottom: calc(var(--p) * 1%);
+    width: 92px; height: 46px;
+    transform: translate(-50%, 50%);
+    border: 4px solid #000;
+    background: linear-gradient(#000, #000) center / 100% 4px no-repeat, var(--c);
+    box-shadow: 0 0 0 3px var(--c), 0 0 18px rgba(var(--rgb), .5);
+  }
+  .ticks {
+    position: absolute; left: calc(50% - 64px); width: 14px; top: 0; bottom: 0;
+    background: repeating-linear-gradient(to top, var(--tick) 0 2px, transparent 2px 10%);
+    border-top: 2px solid var(--tick);
+  }
+  .scale { position: absolute; left: calc(50% + 66px); color: var(--muted); font-size: 20px; transform: translateY(50%); }
+  .scale.s0 { bottom: 0; }
+  .scale.s50 { bottom: 50%; }
+  .scale.s100 { bottom: 100%; }
+
+  /* Footer */
+  .foot { display: flex; align-items: flex-end; gap: 14px; }
+  .status { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 21px; }
+  .menu {
+    flex: none; width: 46px; height: 46px;
+    border: 3px solid var(--c);
+    font-family: var(--font-px); font-size: 16px; color: var(--c);
+    display: grid; place-items: center;
+  }
+
+  /* First-visit message */
+  .msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(0,0,0,.9); z-index: 5; }
+  .msg-box { background: var(--orange); padding: 14px; max-width: 100%; }
+  .msg-in { background: #000; padding: 14px; }
+  .msg-text { margin: 0 0 16px; color: var(--yellow); font-size: 32px; text-align: center; text-wrap: balance; }
+  .ok { display: block; width: 100%; padding: 14px; background: var(--orange); color: #000; font-family: var(--font-px); font-size: 20px; }
+
+  /* About */
+  .about-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 12px; }
+  .about-body p { margin: 0 0 16px; font-size: 32px; }
+  .about-body .note { color: var(--muted); font-size: 24px; }
+  .steps { list-style: none; margin: 0 0 16px; padding: 0; font-size: 32px; }
+  .steps li::before { content: '- '; }
+  .check-row { display: flex; align-items: center; gap: 14px; padding: 8px 0 16px; font-size: 28px; }
+  .check {
+    flex: none; width: 30px; height: 30px; background: var(--c); padding: 3px;
+  }
+  .check-in { display: block; width: 100%; height: 100%; background: #000; position: relative; }
+  .check[aria-checked="true"] .check-in::after {
+    content: ''; position: absolute; inset: 2px; background: var(--c);
+  }
+  .tiles { display: flex; gap: 14px; }
+  .tile {
+    flex: 1; min-width: 0; height: 84px; border-radius: 25px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background:
+      repeating-linear-gradient(to bottom, rgba(0,0,0,.32) 0 2px, transparent 2px 6px),
+      var(--c);
+    color: #000; text-decoration: none;
+    font-family: var(--font-px); font-size: 11px;
+  }
+  .tile svg { width: 34px; height: 34px; fill: #000; }
+
+  @media (max-height: 560px) { .caption { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .device.shaking { animation: none; } }
+</style>
+
+<main class="device" id="viewMain">
+  <button class="display" id="display" type="button" aria-label="Display. Tap to change color.">
+    <span class="readout" id="readout">Slide up</span>
+  </button>
+  <p class="caption">tap the screen to change color</p>
+
+  <div class="stage">
+    <div class="slider" id="slider" role="slider" tabindex="0" aria-orientation="vertical"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent"
+         aria-label="Vibration strength">
+      <div class="travel" id="travel">
+        <div class="rail"></div>
+        <div class="fill"></div>
+        <div class="ticks"></div>
+        <span class="scale s100">100</span>
+        <span class="scale s50">50</span>
+        <span class="scale s0">0</span>
+        <div class="thumb"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p class="status" id="status" aria-live="polite"></p>
+    <button class="menu" id="menuBtn" type="button" aria-label="Help and info">i</button>
+  </footer>
+
+  <div class="msg" id="msg" role="dialog" aria-modal="true" aria-labelledby="msgText" hidden>
+    <div class="msg-box"><div class="msg-in">
+      <p class="msg-text" id="msgText">Make sure that vibration is enabled in your device settings.</p>
+      <button class="ok" id="okBtn" type="button">OK</button>
+    </div></div>
+  </div>
+</main>
+
+<section class="device" id="viewAbout" hidden>
+  <h1 class="sr-only">Vibration help</h1>
+  <div class="about-body">
+    <p>If vibration is not working, open:</p>
+    <ul class="steps"><li>SETTINGS</li><li>SOUND AND VIBRATION</li></ul>
+    <p>Then find Vibration intensity, and turn ON Vibration for Notifications.</p>
+    <p class="note">In a browser, real vibration works in Chrome on Android. iPhone, iPad and desktop browsers can't vibrate, so the screen shakes instead.</p>
+  </div>
+  <div class="check-row">
+    <button class="check" id="never" type="button" role="checkbox" aria-checked="false" aria-labelledby="neverLabel"><span class="check-in"></span></button>
+    <span id="neverLabel">Never show again.</span>
+  </div>
+  <div class="tiles">
+    <button class="tile" id="backBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3v5.5h9v7h-9V21z"/></svg>
+      BACK
+    </button>
+    <a class="tile" id="videoLink" href="https://youtu.be/eT2jz0_48Qc" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 21 12 6 21z"/></svg>
+      VIDEO
+    </a>
+  </div>
+</section>
+
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var mem = {};
+  function get(k) {
+    try { var v = localStorage.getItem(k); if (v !== null) return v; } catch (e) {}
+    return mem[k] == null ? null : mem[k];
+  }
+  function set(k, v) {
+    mem[k] = v;
+    try { localStorage.setItem(k, v); } catch (e) {}
+  }
+
+  var viewMain = $('viewMain'), viewAbout = $('viewAbout');
+  var display = $('display'), readout = $('readout'), status = $('status');
+  var slider = $('slider'), travel = $('travel');
+  var menuBtn = $('menuBtn'), msg = $('msg'), okBtn = $('okBtn');
+  var never = $('never'), backBtn = $('backBtn'), videoLink = $('videoLink');
+
+  /* Colors, same six as the app */
+  var PALETTE = [null, '#FF1A11', '#FF6600', '#00FF00', '#0800FF', '#FFFFFF', '#00FFA6'];
+  var color = parseInt(get('color'), 10);
+  if (!(color >= 1 && color <= 6)) color = 3;
+  function applyColor() {
+    var h = PALETTE[color];
+    root.style.setProperty('--c', h);
+    root.style.setProperty('--rgb', [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }).join(', '));
+  }
+  applyColor();
+  display.addEventListener('click', function () {
+    color = color >= 6 ? 1 : color + 1;
+    set('color', String(color));
+    applyColor();
+  });
+
+  /* Vibration */
+  var hasApi = typeof navigator.vibrate === 'function';
+  var isAndroid = /Android/i.test(navigator.userAgent || '');
+  var blocked = false;
+  var level = 0, timer = null;
+
+  function renderStatus() {
+    if (!hasApi) status.textContent = 'This browser has no vibration. The screen shakes instead.';
+    else if (blocked) status.textContent = 'The browser refused to vibrate. The screen shakes instead.';
+    else if (!isAndroid) status.textContent = 'Buzzing needs Chrome on an Android phone. Here the screen shakes.';
+    else status.textContent = 'Vibration on. Slide up for stronger.';
+  }
+
+  function pulse(ms) {
+    if (!hasApi) return;
+    try { if (navigator.vibrate(ms) === false && !blocked) { blocked = true; renderStatus(); } }
+    catch (e) { if (!blocked) { blocked = true; renderStatus(); } }
+  }
+
+  function stopTimer() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (hasApi) { try { navigator.vibrate(0); } catch (e) {} }
+  }
+
+  function restart() {
+    stopTimer();
+    var dev = viewMain;
+    if (level > 0) {
+      pulse(level);
+      var period = 187 - level;
+      timer = setInterval(function () { pulse(level); }, period);
+      dev.style.setProperty('--period', period);
+      dev.style.setProperty('--amp', (0.6 + level * 0.028).toFixed(2) + 'px');
+      dev.classList.add('shaking');
+    } else {
+      dev.classList.remove('shaking');
+    }
+  }
+
+  function paint() {
+    slider.style.setProperty('--p', level);
+    slider.setAttribute('aria-valuenow', level);
+    slider.setAttribute('aria-valuetext', level + ' percent');
+  }
+
+  function setReadout(text) {
+    readout.textContent = text;
+    readout.classList.toggle('big', text !== 'Slide up');
+  }
+
+  function setLevel(l) {
+    l = Math.max(0, Math.min(100, Math.round(l)));
+    if (l === level) return;
+    level = l;
+    paint();
+    setReadout(level + ' %');
+    restart();
+  }
+
+  function hardStop() {
+    level = 0;
+    paint();
+    setReadout('OFF');
+    restart();
+  }
+
+  /* Slider pointer and keyboard */
+  var rect = null;
+  function fromPointer(e) {
+    setLevel(((rect.bottom - e.clientY) / rect.height) * 100);
+  }
+  slider.addEventListener('pointerdown', function (e) {
+    rect = travel.getBoundingClientRect();
+    try { slider.setPointerCapture(e.pointerId); } catch (err) {}
+    slider.style.cursor = 'grabbing';
+    fromPointer(e);
+  });
+  slider.addEventListener('pointermove', function (e) { if (rect) fromPointer(e); });
+  function release() { rect = null; slider.style.cursor = ''; }
+  slider.addEventListener('pointerup', release);
+  slider.addEventListener('pointercancel', release);
+  slider.addEventListener('keydown', function (e) {
+    var step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (step !== undefined) { e.preventDefault(); setLevel(level + step); }
+    else if (e.key === 'Home') { e.preventDefault(); setLevel(0); }
+    else if (e.key === 'End') { e.preventDefault(); setLevel(100); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && level > 0) hardStop(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && level > 0) hardStop(); });
+  window.addEventListener('pagehide', stopTimer);
+
+  /* Views */
+  var neverChecked = false;
+  function setNever(v) {
+    neverChecked = v;
+    never.setAttribute('aria-checked', v ? 'true' : 'false');
+    videoLink.hidden = v;
+  }
+  never.addEventListener('click', function () { setNever(!neverChecked); });
+
+  menuBtn.hidden = get('hideMenu') === '1';
+
+  menuBtn.addEventListener('click', function () {
+    hardStop();
+    location.hash = 'about';
+  });
+  backBtn.addEventListener('click', function () {
+    if (neverChecked) { set('hideMenu', '1'); menuBtn.hidden = true; }
+    location.hash = '';
+  });
+
+  function showIntro() {
+    if (get('intro') === '1') return;
+    msg.hidden = false;
+    okBtn.focus();
+  }
+  okBtn.addEventListener('click', function () { set('intro', '1'); msg.hidden = true; });
+
+  function route() {
+    var about = location.hash === '#about';
+    viewMain.hidden = about;
+    viewAbout.hidden = !about;
+    if (about) { hardStop(); setNever(false); } else { showIntro(); }
+  }
+  window.addEventListener('hashchange', route);
+
+  renderStatus();
+  paint();
+  route();
+})();
+</script>
+
+</body></html>
