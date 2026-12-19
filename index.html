@@ -1,7 +1,11 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>Jackhammer</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Web version of the Jackhammer vibration app. A vertical slider sets the vibration strength from 0 to 100 percent and a pixel display shows the value. Tap the display to cycle through six neon colors. It buzzes on Android phones in Chrome and shakes the screen on other devices. Black screen, retro handheld look, pixel type.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
 <style>
   /* Layout: one handheld-style column. Display on top, a tall vertical slider in the middle, a footer with status and an info button. */
@@ -173,7 +177,12 @@
 
   @media (max-height: 560px) { .caption { display: none; } }
   @media (prefers-reduced-motion: reduce) { .device.shaking { animation: none; } }
+
+  html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); overscroll-behavior: none; }
+  body { margin: 0; overscroll-behavior: none; }
 </style>
+</head>
+<body>
 
 <main class="device" id="viewMain">
   <button class="display" id="display" type="button" aria-label="Display. Tap to change color.">
@@ -216,7 +225,7 @@
     <p>If vibration is not working, open:</p>
     <ul class="steps"><li>SETTINGS</li><li>SOUND AND VIBRATION</li></ul>
     <p>Then find Vibration intensity, and turn ON Vibration for Notifications.</p>
-    <p class="note">In a browser, real vibration works in Chrome on Android. iPhone, iPad and desktop browsers can't vibrate, so the screen shakes instead.</p>
+    <p class="note">In Telegram on a phone the app uses haptic taps: soft at low strength, heavy near 100. In Chrome on Android it uses real vibration. Elsewhere the screen shakes instead.</p>
   </div>
   <div class="check-row">
     <button class="check" id="never" type="button" role="checkbox" aria-checked="false" aria-labelledby="neverLabel"><span class="check-in"></span></button>
@@ -272,20 +281,48 @@
     applyColor();
   });
 
+  /* Telegram Mini App */
+  var tg = (window.Telegram && window.Telegram.WebApp) || null;
+  var inTg = !!(tg && tg.platform && tg.platform !== 'unknown');
+  function tgAtLeast(v) { try { return inTg && tg.isVersionAtLeast(v); } catch (e) { return false; } }
+  if (inTg) {
+    try { tg.ready(); tg.expand(); } catch (e) {}
+    /* Without this, dragging the slider down minimizes the mini app. */
+    try { if (tgAtLeast('7.7')) tg.disableVerticalSwipes(); } catch (e) {}
+    try { if (tgAtLeast('6.1')) { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); } } catch (e) {}
+    try { if (tgAtLeast('7.10')) tg.setBottomBarColor('#000000'); } catch (e) {}
+  }
+  var hasHaptic = tgAtLeast('6.1') && !!tg.HapticFeedback;
+  var tgDesktop = inTg && /^(tdesktop|macos|weba|webk|unigram)$/.test(tg.platform);
+  function hapticStyle(l) {
+    return l <= 20 ? 'soft' : l <= 40 ? 'light' : l <= 60 ? 'medium' : l <= 80 ? 'rigid' : 'heavy';
+  }
+
   /* Vibration */
   var hasApi = typeof navigator.vibrate === 'function';
   var isAndroid = /Android/i.test(navigator.userAgent || '');
   var blocked = false;
   var level = 0, timer = null;
 
+  function realFeedback() {
+    return (hasHaptic && !tgDesktop) || (!hasHaptic && hasApi && isAndroid && !blocked);
+  }
+
   function renderStatus() {
-    if (!hasApi) status.textContent = 'This browser has no vibration. The screen shakes instead.';
+    if (hasHaptic && tgDesktop) status.textContent = 'Haptics work in Telegram on a phone. Here the screen shakes.';
+    else if (hasHaptic) status.textContent = 'Telegram haptics on. Slide up for heavier taps.';
+    else if (!hasApi) status.textContent = 'This browser has no vibration. The screen shakes instead.';
     else if (blocked) status.textContent = 'The browser refused to vibrate. The screen shakes instead.';
     else if (!isAndroid) status.textContent = 'Buzzing needs Chrome on an Android phone. Here the screen shakes.';
     else status.textContent = 'Vibration on. Slide up for stronger.';
+    viewMain.classList.toggle('shaking', level > 0 && !realFeedback());
   }
 
   function pulse(ms) {
+    if (hasHaptic) {
+      try { tg.HapticFeedback.impactOccurred(hapticStyle(ms)); } catch (e) {}
+      return;
+    }
     if (!hasApi) return;
     try { if (navigator.vibrate(ms) === false && !blocked) { blocked = true; renderStatus(); } }
     catch (e) { if (!blocked) { blocked = true; renderStatus(); } }
@@ -305,7 +342,7 @@
       timer = setInterval(function () { pulse(level); }, period);
       dev.style.setProperty('--period', period);
       dev.style.setProperty('--amp', (0.6 + level * 0.028).toFixed(2) + 'px');
-      dev.classList.add('shaking');
+      dev.classList.toggle('shaking', !realFeedback());
     } else {
       dev.classList.remove('shaking');
     }
@@ -362,6 +399,9 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && level > 0) hardStop(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden && level > 0) hardStop(); });
   window.addEventListener('pagehide', stopTimer);
+  if (tgAtLeast('8.0')) {
+    try { tg.onEvent('deactivated', function () { if (level > 0) hardStop(); }); } catch (e) {}
+  }
 
   /* Views */
   var neverChecked = false;
@@ -390,10 +430,23 @@
   }
   okBtn.addEventListener('click', function () { set('intro', '1'); msg.hidden = true; });
 
+  videoLink.addEventListener('click', function (e) {
+    if (!inTg) return;
+    e.preventDefault();
+    try { tg.openLink(videoLink.href); } catch (err) { window.open(videoLink.href, '_blank'); }
+  });
+
+  if (tgAtLeast('6.1')) {
+    try { tg.BackButton.onClick(function () { location.hash = ''; }); } catch (e) {}
+  }
+
   function route() {
     var about = location.hash === '#about';
     viewMain.hidden = about;
     viewAbout.hidden = !about;
+    if (tgAtLeast('6.1')) {
+      try { if (about) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {}
+    }
     if (about) { hardStop(); setNever(false); } else { showIntro(); }
   }
   window.addEventListener('hashchange', route);
@@ -403,5 +456,5 @@
   route();
 })();
 </script>
-
-</body></html>
+</body>
+</html>
