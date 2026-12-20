@@ -6,29 +6,35 @@
 <meta name="theme-color" content="#000000">
 <title>Jackhammer</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600&family=VT323&family=Press+Start+2P&display=swap">
 <style>
-  /* Layout: one handheld-style column. Display on top, a tall vertical slider in the middle, a footer with status and an info button. */
+  /* Layout: full-height panel made of hazard stripes, chrome rails and brushed metal. The display sits at the top, a short fader in the middle. */
+  /* Fonts: put pixels.ttf, pixels2.ttf and ok.ttf into a fonts folder next to this file. Put the background as bg.jpg or bg.png next to this file. */
   :root {
     color-scheme: dark;
     --bg: #000;
-    --panel: #060906;
-    --gray: #222;
-    --tick: #5a5a5a;
-    --muted: #a3a3a3;
     --yellow: #FFE500;
     --orange: #FF6600;
     --c: #00FF00;
     --rgb: 0, 255, 0;
-    --font-px: 'Press Start 2P', ui-monospace, 'Courier New', monospace;
-    --font-term: 'VT323', ui-monospace, 'Courier New', monospace;
+    --hazard: #F4B000;
+    --hazard-dark: #101010;
+    --ink: #2b2b2b;
+    --font-main: 'Jack', 'Orbitron', ui-monospace, 'Courier New', monospace;
+    --font-text: 'Jack2', 'VT323', ui-monospace, 'Courier New', monospace;
+    --font-ok: 'JackOk', 'Press Start 2P', ui-monospace, 'Courier New', monospace;
+    --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.7' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 0 0 0 -0.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
+  @font-face { font-family: 'Jack'; src: url('fonts/pixels.ttf') format('truetype'); font-display: swap; }
+  @font-face { font-family: 'Jack2'; src: url('fonts/pixels2.ttf') format('truetype'); font-display: swap; }
+  @font-face { font-family: 'JackOk'; src: url('fonts/ok.ttf') format('truetype'); font-display: swap; }
+
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body {
     background: var(--bg);
     color: var(--c);
-    font-family: var(--font-term);
+    font-family: var(--font-text);
     font-size: 24px;
     line-height: 1.2;
     padding-block: 12px;
@@ -45,14 +51,48 @@
     height: 100%;
     max-width: 440px;
     margin-inline: auto;
-    border: 7px double var(--c);
     background: var(--bg);
-    display: flex;
-    flex-direction: column;
-    padding: 26px 18px 14px;
     overflow: hidden;
   }
-  .device.shaking { animation: jitter calc(var(--period, 100) * 1ms) linear infinite; }
+
+  /* Background built from CSS. A bg.jpg or bg.png file, if present, covers it. */
+  .bgcss, .bgimg { position: absolute; inset: 0; }
+  .bgcss { display: flex; }
+  .bgimg {
+    background:
+      url('bg.jpg') center / 100% 100% no-repeat,
+      url('bg.png') center / 100% 100% no-repeat;
+  }
+  .hazard {
+    flex: 0 0 11%;
+    background: repeating-linear-gradient(108deg, var(--hazard) 0 3.1vh, var(--hazard-dark) 3.1vh 5.9vh);
+  }
+  .rail {
+    flex: 0 0 6%;
+    background: linear-gradient(90deg, #585858 0, #cfcfcf 16%, #fafafa 38%, #c2c2c2 62%, #8d8d8d 84%, #4f4f4f 100%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .5);
+  }
+  .panel {
+    position: relative;
+    flex: 1;
+    background:
+      linear-gradient(90deg, rgba(0,0,0,.24), transparent 11%, transparent 89%, rgba(0,0,0,.24)),
+      linear-gradient(180deg, #dcdcdd 0, #cbcbcc 28%, #a8a8a9 52%, #9b9b9d 60%, #c0c0c1 78%, #d6d6d7 100%);
+  }
+  .panel::before {
+    content: ''; position: absolute; inset: 0;
+    background: var(--noise);
+    opacity: .38;
+    mix-blend-mode: multiply;
+  }
+
+  .content {
+    position: absolute; top: 0; bottom: 0; left: 17%; right: 17%;
+    display: flex; flex-direction: column; align-items: center;
+    padding-top: clamp(28px, 5.5vh, 56px);
+    padding-bottom: clamp(14px, 2.5vh, 24px);
+  }
+  .device.shaking .content { animation: jitter calc(var(--period, 100) * 1ms) linear infinite; }
   @keyframes jitter {
     0%   { transform: translate(0, 0); }
     25%  { transform: translate(var(--amp, 1px), calc(var(--amp, 1px) * -1)); }
@@ -63,82 +103,67 @@
 
   /* Display */
   .display {
-    display: block;
-    width: 224px;
-    max-width: 100%;
-    height: 68px;
-    margin: 0 auto;
-    border: 4px solid var(--c);
-    background:
-      repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 2px, transparent 2px 4px),
-      var(--panel);
-    box-shadow: inset 0 0 22px rgba(var(--rgb), .22), 0 0 16px rgba(var(--rgb), .25);
+    width: 80%;
+    max-width: 230px;
+    height: clamp(46px, 7vh, 58px);
     display: grid;
     place-items: center;
+    border: 3px solid #232623;
+    border-radius: 3px;
+    background: linear-gradient(#030503, #0b100b);
+    box-shadow: inset 0 0 10px #000, 0 1px 0 rgba(255, 255, 255, .6);
     overflow: hidden;
   }
   .readout {
-    font-family: var(--font-px);
-    font-size: 21px;
+    font-family: var(--font-main);
+    font-size: 20px;
     color: var(--c);
-    text-shadow: 0 0 10px rgba(var(--rgb), .75);
+    text-shadow: 0 0 8px rgba(var(--rgb), .55);
     white-space: nowrap;
   }
-  .readout.big { font-size: 30px; }
-  .caption { margin: 10px 0 0; text-align: center; color: var(--muted); font-size: 21px; }
+  .readout.big { font-size: 32px; }
 
   /* Slider */
-  .stage { flex: 1; min-height: 240px; display: flex; justify-content: center; padding-block: 12px; }
+  .stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
   .slider {
     --p: 0;
     position: relative;
-    width: 200px;
-    max-width: 100%;
-    align-self: stretch;
-    max-height: 540px;
+    width: 100%;
+    height: 62%;
+    min-height: 200px;
+    max-height: 380px;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     cursor: grab;
   }
-  .travel { position: absolute; inset: 26px 0; }
-  .rail {
+  .travel { position: absolute; inset: 16px 0; }
+  .track {
     position: absolute; left: 50%; transform: translateX(-50%);
-    top: -26px; bottom: -26px; width: 40px;
-    border: 3px solid var(--gray);
-    background: repeating-linear-gradient(to top, #141414 0 6px, #000 6px 10px);
-  }
-  .fill {
-    position: absolute; left: 50%; transform: translateX(-50%);
-    bottom: 0; width: 34px; height: calc(var(--p) * 1%);
-    background: repeating-linear-gradient(to top, var(--c) 0 6px, transparent 6px 10px);
-    filter: drop-shadow(0 0 6px rgba(var(--rgb), .6));
+    top: -16px; bottom: -16px; width: 13px;
+    background: #0d0d0d;
+    border-radius: 2px;
+    box-shadow: inset 1px 0 2px #000, 0 0 0 1px rgba(255, 255, 255, .28);
   }
   .thumb {
     position: absolute; left: 50%; bottom: calc(var(--p) * 1%);
-    width: 92px; height: 46px;
+    width: 72px; height: 30px;
     transform: translate(-50%, 50%);
-    border: 4px solid #000;
-    background: linear-gradient(#000, #000) center / 100% 4px no-repeat, var(--c);
-    box-shadow: 0 0 0 3px var(--c), 0 0 18px rgba(var(--rgb), .5);
+    border: 2px solid #262626;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #f6f6f6 0, #bcbcbc 20%, #8a8a8a 24%, #dadada 46%, #959595 50%, #d0d0d0 72%, #878787 76%, #bdbdbd 100%);
+    box-shadow: 0 3px 5px rgba(0, 0, 0, .5), inset 0 1px 0 #fff;
   }
-  .ticks {
-    position: absolute; left: calc(50% - 64px); width: 14px; top: 0; bottom: 0;
-    background: repeating-linear-gradient(to top, var(--tick) 0 2px, transparent 2px 10%);
-    border-top: 2px solid var(--tick);
-  }
-  .scale { position: absolute; left: calc(50% + 66px); color: var(--muted); font-size: 20px; transform: translateY(50%); }
-  .scale.s0 { bottom: 0; }
-  .scale.s50 { bottom: 50%; }
-  .scale.s100 { bottom: 100%; }
 
   /* Footer */
-  .foot { display: flex; align-items: flex-end; gap: 14px; }
-  .status { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 21px; }
+  .foot { width: 100%; display: flex; align-items: flex-end; gap: 10px; }
+  .status { flex: 1; min-width: 0; margin: 0; color: var(--ink); font-size: 19px; }
   .menu {
-    flex: none; width: 46px; height: 46px;
-    border: 3px solid var(--c);
-    font-family: var(--font-px); font-size: 16px; color: var(--c);
+    flex: none; margin-left: auto; width: 36px; height: 36px; border-radius: 50%;
+    border: 2px solid #333;
+    background: radial-gradient(circle at 35% 30%, #fff, #c4c4c4 45%, #7c7c7c);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, .5);
+    color: #222; font-family: var(--font-text); font-size: 26px; line-height: 1;
     display: grid; place-items: center;
   }
 
@@ -146,71 +171,72 @@
   .msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(0,0,0,.9); z-index: 5; }
   .msg-box { background: var(--orange); padding: 14px; max-width: 100%; }
   .msg-in { background: #000; padding: 14px; }
-  .msg-text { margin: 0 0 16px; color: var(--yellow); font-size: 32px; text-align: center; text-wrap: balance; }
-  .ok { display: block; width: 100%; padding: 14px; background: var(--orange); color: #000; font-family: var(--font-px); font-size: 20px; }
+  .msg-text { margin: 0 0 16px; color: var(--yellow); font-family: var(--font-text); font-size: 32px; text-align: center; text-wrap: balance; }
+  .ok { display: block; width: 100%; padding: 14px; background: var(--orange); color: #000; font-family: var(--font-ok); font-size: 24px; }
 
   /* About */
+  .about {
+    display: flex; flex-direction: column;
+    border: 7px double var(--c);
+    padding: 26px 18px 14px;
+  }
   .about-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 12px; }
   .about-body p { margin: 0 0 16px; font-size: 32px; }
-  .about-body .note { color: var(--muted); font-size: 24px; }
+  .about-body .note { color: #b5b5b5; font-size: 24px; }
   .steps { list-style: none; margin: 0 0 16px; padding: 0; font-size: 32px; }
   .steps li::before { content: '- '; }
   .check-row { display: flex; align-items: center; gap: 14px; padding: 8px 0 16px; font-size: 28px; }
-  .check {
-    flex: none; width: 30px; height: 30px; background: var(--c); padding: 3px;
-  }
+  .check { flex: none; width: 30px; height: 30px; background: var(--c); padding: 3px; }
   .check-in { display: block; width: 100%; height: 100%; background: #000; position: relative; }
-  .check[aria-checked="true"] .check-in::after {
-    content: ''; position: absolute; inset: 2px; background: var(--c);
-  }
+  .check[aria-checked="true"] .check-in::after { content: ''; position: absolute; inset: 2px; background: var(--c); }
   .tiles { display: flex; gap: 14px; }
   .tile {
     flex: 1; min-width: 0; height: 84px; border-radius: 25px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-    background:
-      repeating-linear-gradient(to bottom, rgba(0,0,0,.32) 0 2px, transparent 2px 6px),
-      var(--c);
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.32) 0 2px, transparent 2px 6px), var(--c);
     color: #000; text-decoration: none;
-    font-family: var(--font-px); font-size: 11px;
+    font-family: var(--font-ok); font-size: 14px;
   }
   .tile svg { width: 34px; height: 34px; fill: #000; }
 
-  @media (max-height: 560px) { .caption { display: none; } }
-  @media (prefers-reduced-motion: reduce) { .device.shaking { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .device.shaking .content { animation: none; } }
 
   [hidden] { display: none !important; }
-  html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); overscroll-behavior: none; }
-  body { margin: 0; overscroll-behavior: none; }
+  html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); overscroll-behavior: none; background: #000; }
+  body { margin: 0; padding: 0; overscroll-behavior: none; }
+  .device { max-width: none; }
+  @media (min-width: 600px) { .device { max-width: 440px; } }
 </style>
 </head>
 <body>
 
 <main class="device" id="viewMain">
-  <button class="display" id="display" type="button" aria-label="Display. Tap to change color.">
-    <span class="readout" id="readout">Slide up</span>
-  </button>
-  <p class="caption">tap the screen to change color</p>
+  <div class="bgcss" aria-hidden="true">
+    <div class="hazard"></div><div class="rail"></div><div class="panel"></div><div class="rail"></div><div class="hazard"></div>
+  </div>
+  <div class="bgimg" aria-hidden="true"></div>
 
-  <div class="stage">
-    <div class="slider" id="slider" role="slider" tabindex="0" aria-orientation="vertical"
-         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent"
-         aria-label="Vibration strength">
-      <div class="travel" id="travel">
-        <div class="rail"></div>
-        <div class="fill"></div>
-        <div class="ticks"></div>
-        <span class="scale s100">100</span>
-        <span class="scale s50">50</span>
-        <span class="scale s0">0</span>
-        <div class="thumb"></div>
+  <div class="content">
+    <button class="display" id="display" type="button" aria-label="Display. Tap to change the digit color.">
+      <span class="readout" id="readout">Slide up</span>
+    </button>
+
+    <div class="stage">
+      <div class="slider" id="slider" role="slider" tabindex="0" aria-orientation="vertical"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent"
+           aria-label="Vibration strength">
+        <div class="travel" id="travel">
+          <div class="track"></div>
+          <div class="thumb"></div>
+        </div>
       </div>
     </div>
-  </div>
 
-  <footer class="foot">
-    <p class="status" id="status" aria-live="polite"></p>
-    <button class="menu" id="menuBtn" type="button" aria-label="Help and info">i</button>
-  </footer>
+    <footer class="foot">
+      <p class="status" id="status" aria-live="polite"></p>
+      <button class="menu" id="menuBtn" type="button" aria-label="Help and info">i</button>
+    </footer>
+  </div>
 
   <div class="msg" id="msg" role="dialog" aria-modal="true" aria-labelledby="msgText" hidden>
     <div class="msg-box"><div class="msg-in">
@@ -220,7 +246,7 @@
   </div>
 </main>
 
-<section class="device" id="viewAbout" hidden>
+<section class="device about" id="viewAbout" hidden>
   <h1 class="sr-only">Vibration help</h1>
   <div class="about-body">
     <p>If vibration is not working, open:</p>
@@ -317,6 +343,7 @@
     else if (!isAndroid) status.textContent = 'Buzzing needs Chrome on an Android phone. Here the screen shakes.';
     else status.textContent = 'Vibration on. Slide up for stronger.';
     viewMain.classList.toggle('shaking', level > 0 && !realFeedback());
+    status.hidden = realFeedback();
   }
 
   function pulse(ms) {
