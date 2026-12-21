@@ -124,14 +124,6 @@
   }
   .readout.big { font-size: 32px; }
 
-  .haptic {
-    display: block; width: 80%; max-width: 230px; margin-top: 8px; padding: 5px 8px;
-    background: #141614; color: #d8d8d8;
-    border: 2px solid #232623; border-radius: 3px;
-    font-family: var(--font-text); font-size: 20px;
-    box-shadow: 0 1px 0 rgba(255, 255, 255, .6);
-  }
-
   /* Slider */
   .stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
   .slider {
@@ -164,37 +156,6 @@
     box-shadow: 0 3px 5px rgba(0, 0, 0, .5), inset 0 1px 0 #fff;
   }
 
-  /* Footer */
-  .foot { width: 100%; display: flex; align-items: flex-end; gap: 10px; }
-  .menu {
-    flex: none; margin-left: auto; width: 36px; height: 36px; border-radius: 50%;
-    border: 2px solid #333;
-    background: radial-gradient(circle at 35% 30%, #fff, #c4c4c4 45%, #7c7c7c);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, .5);
-    color: #222; font-family: var(--font-text); font-size: 26px; line-height: 1;
-    display: grid; place-items: center;
-  }
-
-  /* About */
-  .about {
-    display: flex; flex-direction: column;
-    border: 7px double var(--c);
-    padding: 26px 18px 14px;
-  }
-  .check-row { display: flex; align-items: center; gap: 14px; margin-top: auto; padding: 8px 0 16px; font-size: 28px; }
-  .check { flex: none; width: 30px; height: 30px; background: var(--c); padding: 3px; }
-  .check-in { display: block; width: 100%; height: 100%; background: #000; position: relative; }
-  .check[aria-checked="true"] .check-in::after { content: ''; position: absolute; inset: 2px; background: var(--c); }
-  .tiles { display: flex; gap: 14px; }
-  .tile {
-    flex: 1; min-width: 0; height: 84px; border-radius: 25px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.32) 0 2px, transparent 2px 6px), var(--c);
-    color: #000; text-decoration: none;
-    font-family: var(--font-ok); font-size: 14px;
-  }
-  .tile svg { width: 34px; height: 34px; fill: #000; }
-
   @media (prefers-reduced-motion: reduce) { .device.shaking .content { animation: none; } }
 
   [hidden] { display: none !important; }
@@ -217,25 +178,6 @@
       <span class="readout" id="readout">Slide up</span>
     </button>
 
-    <select class="haptic" id="hapticSel" aria-label="Haptic tap type" hidden>
-      <option value="auto">Auto, by strength</option>
-      <optgroup label="Impact">
-        <option value="light">light</option>
-        <option value="medium">medium</option>
-        <option value="heavy">heavy</option>
-        <option value="rigid">rigid</option>
-        <option value="soft">soft</option>
-      </optgroup>
-      <optgroup label="Notification">
-        <option value="n:error">error</option>
-        <option value="n:success">success</option>
-        <option value="n:warning">warning</option>
-      </optgroup>
-      <optgroup label="Selection">
-        <option value="selection">selection changed</option>
-      </optgroup>
-    </select>
-
     <div class="stage">
       <div class="slider" id="slider" role="slider" tabindex="0" aria-orientation="vertical"
            aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent"
@@ -246,31 +188,8 @@
         </div>
       </div>
     </div>
-
-    <footer class="foot">
-      <button class="menu" id="menuBtn" type="button" aria-label="Help and info">i</button>
-    </footer>
   </div>
-
 </main>
-
-<section class="device about" id="viewAbout" hidden>
-  <h1 class="sr-only">About</h1>
-  <div class="check-row">
-    <button class="check" id="never" type="button" role="checkbox" aria-checked="false" aria-labelledby="neverLabel"><span class="check-in"></span></button>
-    <span id="neverLabel">Never show again.</span>
-  </div>
-  <div class="tiles">
-    <button class="tile" id="backBtn" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3v5.5h9v7h-9V21z"/></svg>
-      BACK
-    </button>
-    <a class="tile" id="videoLink" href="https://youtu.be/eT2jz0_48Qc" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 21 12 6 21z"/></svg>
-      VIDEO
-    </a>
-  </div>
-</section>
 
 <script>
 (function () {
@@ -288,11 +207,9 @@
     try { localStorage.setItem(k, v); } catch (e) {}
   }
 
-  var viewMain = $('viewMain'), viewAbout = $('viewAbout');
+  var viewMain = $('viewMain');
   var display = $('display'), readout = $('readout');
   var slider = $('slider'), travel = $('travel');
-  var menuBtn = $('menuBtn');
-  var never = $('never'), backBtn = $('backBtn'), videoLink = $('videoLink');
 
   /* Colors, same six as the app */
   var PALETTE = [null, '#FF1A11', '#FF6600', '#00FF00', '#0800FF', '#FFFFFF', '#00FFA6'];
@@ -337,36 +254,18 @@
   }
   var hasHaptic = tgAtLeast('6.1') && !!tg.HapticFeedback;
   var tgDesktop = inTg && /^(tdesktop|macos|weba|webk|unigram)$/.test(tg.platform);
-  function hapticStyle(l) {
-    return l <= 20 ? 'soft' : l <= 40 ? 'light' : l <= 60 ? 'medium' : l <= 80 ? 'rigid' : 'heavy';
+
+  /* Tap type by strength: 1-10 light, 11-29 medium, 30-89 heavy, 90-100 warning. */
+  function fireHaptic(l) {
+    var h = tg.HapticFeedback;
+    try {
+      if (l >= 90) h.notificationOccurred('warning');
+      else h.impactOccurred(l <= 10 ? 'light' : l <= 29 ? 'medium' : 'heavy');
+    } catch (e) {}
   }
   /* Pause between taps: 560 ms at 1 %, 70 ms at 100 %. */
   function hapticPeriod(l) {
     return Math.round(560 - (l - 1) * (560 - 70) / 99);
-  }
-
-  /* Tap type picker. One chosen type is used for every strength from 1 to 100. */
-  var hapticChoice = get('haptic') || 'auto';
-  function fireHaptic(l) {
-    var h = tg.HapticFeedback, c = hapticChoice;
-    try {
-      if (c === 'auto') h.impactOccurred(hapticStyle(l));
-      else if (c === 'selection') h.selectionChanged();
-      else if (c.indexOf('n:') === 0) h.notificationOccurred(c.slice(2));
-      else h.impactOccurred(c);
-    } catch (e) {}
-  }
-  var hsel = document.getElementById('hapticSel');
-  if (hasHaptic && hsel) {
-    var known = Array.prototype.some.call(hsel.options, function (o) { return o.value === hapticChoice; });
-    if (!known) hapticChoice = 'auto';
-    hsel.value = hapticChoice;
-    hsel.hidden = false;
-    hsel.addEventListener('change', function () {
-      hapticChoice = hsel.value;
-      set('haptic', hapticChoice);
-      fireHaptic(level || 50);
-    });
   }
 
   /* Vibration */
@@ -468,50 +367,8 @@
     try { tg.onEvent('deactivated', function () { if (level > 0) hardStop(); }); } catch (e) {}
   }
 
-  /* Views */
-  var neverChecked = false;
-  function setNever(v) {
-    neverChecked = v;
-    never.setAttribute('aria-checked', v ? 'true' : 'false');
-    videoLink.hidden = v;
-  }
-  never.addEventListener('click', function () { setNever(!neverChecked); });
-
-  menuBtn.hidden = get('hideMenu') === '1';
-
-  menuBtn.addEventListener('click', function () {
-    hardStop();
-    location.hash = 'about';
-  });
-  backBtn.addEventListener('click', function () {
-    if (neverChecked) { set('hideMenu', '1'); menuBtn.hidden = true; }
-    location.hash = '';
-  });
-
-  videoLink.addEventListener('click', function (e) {
-    if (!inTg) return;
-    e.preventDefault();
-    try { tg.openLink(videoLink.href); } catch (err) { window.open(videoLink.href, '_blank'); }
-  });
-
-  if (tgAtLeast('6.1')) {
-    try { tg.BackButton.onClick(function () { location.hash = ''; }); } catch (e) {}
-  }
-
-  function route() {
-    var about = location.hash === '#about';
-    viewMain.hidden = about;
-    viewAbout.hidden = !about;
-    if (tgAtLeast('6.1')) {
-      try { if (about) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {}
-    }
-    if (about) { hardStop(); setNever(false); }
-  }
-  window.addEventListener('hashchange', route);
-
   renderStatus();
   paint();
-  route();
 })();
 </script>
 </body>
