@@ -124,6 +124,14 @@
   }
   .readout.big { font-size: 32px; }
 
+  .haptic {
+    display: block; width: 80%; max-width: 230px; margin-top: 8px; padding: 5px 8px;
+    background: #141614; color: #d8d8d8;
+    border: 2px solid #232623; border-radius: 3px;
+    font-family: var(--font-text); font-size: 20px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .6);
+  }
+
   /* Slider */
   .stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
   .slider {
@@ -208,6 +216,25 @@
     <button class="display" id="display" type="button" aria-label="Display. Tap to change the digit color.">
       <span class="readout" id="readout">Slide up</span>
     </button>
+
+    <select class="haptic" id="hapticSel" aria-label="Haptic tap type" hidden>
+      <option value="auto">Auto, by strength</option>
+      <optgroup label="Impact">
+        <option value="light">light</option>
+        <option value="medium">medium</option>
+        <option value="heavy">heavy</option>
+        <option value="rigid">rigid</option>
+        <option value="soft">soft</option>
+      </optgroup>
+      <optgroup label="Notification">
+        <option value="n:error">error</option>
+        <option value="n:success">success</option>
+        <option value="n:warning">warning</option>
+      </optgroup>
+      <optgroup label="Selection">
+        <option value="selection">selection changed</option>
+      </optgroup>
+    </select>
 
     <div class="stage">
       <div class="slider" id="slider" role="slider" tabindex="0" aria-orientation="vertical"
@@ -318,6 +345,30 @@
     return Math.round(560 - (l - 1) * (560 - 70) / 99);
   }
 
+  /* Tap type picker. One chosen type is used for every strength from 1 to 100. */
+  var hapticChoice = get('haptic') || 'auto';
+  function fireHaptic(l) {
+    var h = tg.HapticFeedback, c = hapticChoice;
+    try {
+      if (c === 'auto') h.impactOccurred(hapticStyle(l));
+      else if (c === 'selection') h.selectionChanged();
+      else if (c.indexOf('n:') === 0) h.notificationOccurred(c.slice(2));
+      else h.impactOccurred(c);
+    } catch (e) {}
+  }
+  var hsel = document.getElementById('hapticSel');
+  if (hasHaptic && hsel) {
+    var known = Array.prototype.some.call(hsel.options, function (o) { return o.value === hapticChoice; });
+    if (!known) hapticChoice = 'auto';
+    hsel.value = hapticChoice;
+    hsel.hidden = false;
+    hsel.addEventListener('change', function () {
+      hapticChoice = hsel.value;
+      set('haptic', hapticChoice);
+      fireHaptic(level || 50);
+    });
+  }
+
   /* Vibration */
   var hasApi = typeof navigator.vibrate === 'function';
   var isAndroid = /Android/i.test(navigator.userAgent || '');
@@ -334,7 +385,7 @@
 
   function pulse(ms) {
     if (hasHaptic) {
-      try { tg.HapticFeedback.impactOccurred(hapticStyle(ms)); } catch (e) {}
+      fireHaptic(ms);
       return;
     }
     if (!hasApi) return;
