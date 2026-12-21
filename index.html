@@ -313,6 +313,10 @@
   function hapticStyle(l) {
     return l <= 20 ? 'soft' : l <= 40 ? 'light' : l <= 60 ? 'medium' : l <= 80 ? 'rigid' : 'heavy';
   }
+  /* Pause between taps: 560 ms at 1 %, 70 ms at 100 %. */
+  function hapticPeriod(l) {
+    return Math.round(560 - (l - 1) * (560 - 70) / 99);
+  }
 
   /* Vibration */
   var hasApi = typeof navigator.vibrate === 'function';
@@ -348,7 +352,7 @@
     var dev = viewMain;
     if (level > 0) {
       pulse(level);
-      var period = 187 - level;
+      var period = hasHaptic ? hapticPeriod(level) : 187 - level;
       timer = setInterval(function () { pulse(level); }, period);
       dev.style.setProperty('--period', period);
       dev.style.setProperty('--amp', (0.6 + level * 0.028).toFixed(2) + 'px');
