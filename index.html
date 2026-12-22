@@ -318,8 +318,8 @@
     if (hasHaptic) fireHaptic(style); else pulse(ms);
   }
 
-  /* Standard mode. Taps by strength: 1-10 light, 11-29 medium, 30-89 heavy, 90-100 warning. */
-  function levelStyle(l) { return l >= 90 ? 'warning' : l <= 10 ? 'light' : l <= 29 ? 'medium' : 'heavy'; }
+  /* Standard mode. Taps by strength: 1-20 light, 21-44 medium, 45-89 heavy, 90-100 warning. */
+  function levelStyle(l) { return l >= 90 ? 'warning' : l <= 20 ? 'light' : l <= 44 ? 'medium' : 'heavy'; }
   /* Pause between taps: 431 ms at 1 %, 55 ms at 100 %. Without haptics the original 187 - level is used. */
   function hapticPeriod(l) { return Math.round(431 - (l - 1) * (431 - 55) / 99); }
   function stdStep() {
@@ -328,9 +328,9 @@
     return 187 - level;
   }
 
-  /* Heart mode. A beat is a strong tap, then a softer one right after. Slow at 1 % (40 beats a minute), fast at 100 % (about 180). */
+  /* Heart mode. A beat is a strong tap, then a softer one right after. Slow at 1 % (30 beats a minute), fast at 100 % (about 210). The pace rises evenly in between. */
   var beat = 0;
-  function heartCycle(l) { return Math.round(1500 - (l - 1) * (1500 - 330) / 99); }
+  function heartCycle(l) { return Math.round(2000 - (l - 1) * (2000 - 285) / 99); }
   function heartStep() {
     var cycle = heartCycle(level);
     var gap = Math.round(Math.min(150, cycle * 0.3));
