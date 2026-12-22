@@ -124,7 +124,7 @@
   }
   .readout.big { font-size: 32px; }
 
-  /* Mode buttons. The chosen one is pressed in and lit amber. */
+  /* Mode buttons. The chosen one stays silver, pressed in, with a border and glow in the display digit color. */
   .modes { width: 80%; max-width: 230px; margin-top: 8px; display: flex; gap: 6px; }
   .mode {
     flex: 1; min-width: 0; height: 40px;
@@ -136,10 +136,14 @@
   }
   .mode svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .mode[aria-checked="true"] {
-    background: linear-gradient(180deg, #0a0a0a, #1d1d1d);
-    border-color: var(--hazard);
-    color: var(--hazard);
-    box-shadow: inset 0 2px 6px #000, 0 0 10px rgba(244, 176, 0, .45);
+    background: linear-gradient(180deg, #a9a9a9 0, #c9c9c9 100%);
+    border-color: var(--c);
+    color: var(--c);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, .35), 0 0 10px 1px rgba(var(--rgb), .7);
+  }
+  .mode[aria-checked="true"] svg {
+    stroke-width: 2.4;
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, .75)) drop-shadow(0 0 4px rgba(var(--rgb), .95));
   }
 
   /* Slider */
