@@ -124,6 +124,24 @@
   }
   .readout.big { font-size: 32px; }
 
+  /* Mode buttons. The chosen one is pressed in and lit amber. */
+  .modes { width: 80%; max-width: 230px; margin-top: 8px; display: flex; gap: 6px; }
+  .mode {
+    flex: 1; min-width: 0; height: 40px;
+    display: grid; place-items: center;
+    border: 2px solid #262626; border-radius: 5px;
+    background: linear-gradient(180deg, #f4f4f4 0, #bcbcbc 46%, #8f8f8f 52%, #cfcfcf 100%);
+    color: #262626;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, .45), inset 0 1px 0 #fff;
+  }
+  .mode svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mode[aria-checked="true"] {
+    background: linear-gradient(180deg, #0a0a0a, #1d1d1d);
+    border-color: var(--hazard);
+    color: var(--hazard);
+    box-shadow: inset 0 2px 6px #000, 0 0 10px rgba(244, 176, 0, .45);
+  }
+
   /* Slider */
   .stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
   .slider {
@@ -177,6 +195,18 @@
     <button class="display" id="display" type="button" aria-label="Display. Tap to change the digit color.">
       <span class="readout" id="readout">Slide up</span>
     </button>
+
+    <div class="modes" role="radiogroup" aria-label="Vibration mode">
+      <button class="mode" type="button" role="radio" aria-checked="true" data-mode="std" aria-label="Standard" title="Standard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 8.5v7M19.5 8.5v7M1.5 10.5v3M22.5 10.5v3"/></svg>
+      </button>
+      <button class="mode" type="button" role="radio" aria-checked="false" data-mode="heart" aria-label="Heartbeat" title="Heartbeat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg>
+      </button>
+      <button class="mode" type="button" role="radio" aria-checked="false" data-mode="wave" aria-label="Wave" title="Wave">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/></svg>
+      </button>
+    </div>
 
     <div class="stage">
       <div class="slider" id="slider" role="slider" tabindex="0" aria-orientation="vertical"
@@ -255,62 +285,133 @@
   var hasHaptic = tgAtLeast('6.1') && !!tg.HapticFeedback;
   var tgDesktop = inTg && /^(tdesktop|macos|weba|webk|unigram)$/.test(tg.platform);
 
-  /* Tap type by strength: 1-10 light, 11-29 medium, 30-89 heavy, 90-100 warning. */
-  function fireHaptic(l) {
-    var h = tg.HapticFeedback;
-    try {
-      if (l >= 90) h.notificationOccurred('warning');
-      else h.impactOccurred(l <= 10 ? 'light' : l <= 29 ? 'medium' : 'heavy');
-    } catch (e) {}
-  }
-  /* Pause between taps: 560 ms at 1 %, 70 ms at 100 %. */
-  function hapticPeriod(l) {
-    return Math.round(560 - (l - 1) * (560 - 70) / 99);
-  }
-
   /* Vibration */
   var hasApi = typeof navigator.vibrate === 'function';
   var isAndroid = /Android/i.test(navigator.userAgent || '');
   var blocked = false;
-  var level = 0, timer = null;
+  var level = 0;
+  var mode = get('mode');
+  if (mode !== 'std' && mode !== 'heart' && mode !== 'wave') mode = 'std';
 
+  /* True when the phone really gives feedback. Otherwise the screen shakes. */
   function realFeedback() {
     return (hasHaptic && !tgDesktop) || (!hasHaptic && hasApi && isAndroid && !blocked);
   }
 
-  function renderStatus() {
-    viewMain.classList.toggle('shaking', level > 0 && !realFeedback());
+  /* One tap. Telegram haptics use a named style, plain vibration uses a length in ms. */
+  function pulse(ms) {
+    if (!hasApi) return;
+    try { if (navigator.vibrate(ms) === false && !blocked) { blocked = true; updateShake(); } }
+    catch (e) { if (!blocked) { blocked = true; updateShake(); } }
+  }
+  function fireHaptic(style) {
+    var h = tg.HapticFeedback;
+    try {
+      if (style === 'warning') h.notificationOccurred('warning');
+      else h.impactOccurred(style);
+    } catch (e) {}
+  }
+  function tap(style, ms) {
+    if (hasHaptic) fireHaptic(style); else pulse(ms);
   }
 
-  function pulse(ms) {
-    if (hasHaptic) {
-      fireHaptic(ms);
-      return;
-    }
-    if (!hasApi) return;
-    try { if (navigator.vibrate(ms) === false && !blocked) { blocked = true; renderStatus(); } }
-    catch (e) { if (!blocked) { blocked = true; renderStatus(); } }
+  /* Standard mode. Taps by strength: 1-10 light, 11-29 medium, 30-89 heavy, 90-100 warning. */
+  function levelStyle(l) { return l >= 90 ? 'warning' : l <= 10 ? 'light' : l <= 29 ? 'medium' : 'heavy'; }
+  /* Pause between taps: 431 ms at 1 %, 55 ms at 100 %. Without haptics the original 187 - level is used. */
+  function hapticPeriod(l) { return Math.round(431 - (l - 1) * (431 - 55) / 99); }
+  function stdStep() {
+    if (hasHaptic) { fireHaptic(levelStyle(level)); return hapticPeriod(level); }
+    pulse(level);
+    return 187 - level;
   }
+
+  /* Heart mode. A beat is a strong tap, then a softer one right after. Slow at 1 % (40 beats a minute), fast at 100 % (about 180). */
+  var beat = 0;
+  function heartCycle(l) { return Math.round(1500 - (l - 1) * (1500 - 330) / 99); }
+  function heartStep() {
+    var cycle = heartCycle(level);
+    var gap = Math.round(Math.min(150, cycle * 0.3));
+    if (beat === 0) { tap('heavy', 70); beat = 1; return gap; }
+    tap('medium', 45); beat = 0;
+    return cycle - gap;
+  }
+
+  /* Wave mode. Taps swell and fade. Each wave lasts 4.5 s at 1 % and 1.5 s at 100 %. Crests are soft and sparse at 1 %, hard and dense at 100 %. */
+  var waveStart = 0;
+  function waveLength(l) { return Math.round(4500 - (l - 1) * (4500 - 1500) / 99); }
+  function waveStep() {
+    var len = waveLength(level);
+    var e = Math.sin(Math.PI * (((Date.now() - waveStart) % len) / len));
+    if (e < 0.2) return 50;
+    var amp = e * (0.3 + 0.7 * level / 100);
+    tap(amp < 0.3 ? 'light' : amp < 0.6 ? 'medium' : 'heavy', Math.round(15 + amp * 70));
+    var crestGap = 160 - 105 * level / 100;
+    return Math.round(280 + (crestGap - 280) * e);
+  }
+
+  var STEPS = { std: stdStep, heart: heartStep, wave: waveStep };
+
+  /* Engine: one chain of timeouts. Each step taps and says how long to wait for the next. */
+  var gen = 0, tid = null, nextAt = 0, running = false;
 
   function stopTimer() {
-    if (timer) { clearInterval(timer); timer = null; }
+    gen++; running = false;
+    if (tid) { clearTimeout(tid); tid = null; }
     if (hasApi) { try { navigator.vibrate(0); } catch (e) {} }
   }
-
-  function restart() {
+  function schedule(token, delay) {
+    nextAt = Date.now() + delay;
+    tid = setTimeout(function () { step(token); }, delay);
+  }
+  function step(token) {
+    if (token !== gen) return;
+    schedule(token, STEPS[mode]());
+  }
+  function start() {
     stopTimer();
+    beat = 0; waveStart = Date.now(); running = true;
+    step(gen);
+  }
+  /* Longest wait that still reacts quickly when the slider moves up. */
+  function cap() {
+    if (mode === 'heart') return heartCycle(level);
+    if (mode === 'wave') return 120;
+    return hasHaptic ? hapticPeriod(level) : 187 - level;
+  }
+  function updateShake() {
     var dev = viewMain;
     if (level > 0) {
-      pulse(level);
-      var period = hasHaptic ? hapticPeriod(level) : 187 - level;
-      timer = setInterval(function () { pulse(level); }, period);
-      dev.style.setProperty('--period', period);
+      dev.style.setProperty('--period', mode === 'std' ? cap() : 160);
       dev.style.setProperty('--amp', (0.6 + level * 0.028).toFixed(2) + 'px');
       dev.classList.toggle('shaking', !realFeedback());
     } else {
       dev.classList.remove('shaking');
     }
   }
+  function restart() {
+    updateShake();
+    if (level === 0) { stopTimer(); return; }
+    if (!running) { start(); return; }
+    var c = cap();
+    if (nextAt - Date.now() > c) { clearTimeout(tid); schedule(gen, c); }
+  }
+
+  /* Mode buttons */
+  var modeBtns = document.querySelectorAll('.mode');
+  function paintModes() {
+    Array.prototype.forEach.call(modeBtns, function (b) {
+      b.setAttribute('aria-checked', b.getAttribute('data-mode') === mode ? 'true' : 'false');
+    });
+  }
+  Array.prototype.forEach.call(modeBtns, function (b) {
+    b.addEventListener('click', function () {
+      mode = b.getAttribute('data-mode');
+      set('mode', mode);
+      paintModes();
+      updateShake();
+      if (level > 0) start();
+    });
+  });
 
   function paint() {
     slider.style.setProperty('--p', level);
@@ -367,7 +468,8 @@
     try { tg.onEvent('deactivated', function () { if (level > 0) hardStop(); }); } catch (e) {}
   }
 
-  renderStatus();
+  paintModes();
+  updateShake();
   paint();
 })();
 </script>
